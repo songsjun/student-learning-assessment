@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#143b35">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23143b35'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='36' fill='%23dbece5'%3E%E2%88%B4%3C/text%3E%3C/svg%3E">
+  <title>学习潜力诊断 · 学生答题端</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <noscript>本页面需要启用 JavaScript 才能保存答案和导出 JSON。</noscript>
+
+  <section id="welcome" class="welcome-shell">
+    <div class="welcome-card">
+      <div class="eyebrow">OFFLINE STUDENT WORKSPACE</div>
+      <h1>学习潜力诊断</h1>
+      <p class="lead">这里关注你怎样思考、修改和继续探索，不用追求“像标准答案”。所有内容只保存在当前浏览器，最终由你确认并下载 JSON 文件。</p>
+
+      <div class="privacy-strip" role="note">
+        <span class="privacy-icon" aria-hidden="true">✓</span>
+        <div><strong>本地保存</strong><br><span>页面不会上传答案，也没有自动评分和摄像头监控。</span></div>
+      </div>
+
+      <form id="start-form" class="start-form">
+        <label>
+          <span>学生编号 <b aria-hidden="true">*</b></span>
+          <input id="student-code" name="studentCode" autocomplete="off" maxlength="40" required placeholder="例如 F2026-01">
+          <small>建议使用编号，不必填写真实姓名。</small>
+        </label>
+        <label>
+          <span>显示名称（选填）</span>
+          <input id="display-name" name="displayName" autocomplete="off" maxlength="40" placeholder="昵称或简称">
+        </label>
+        <label>
+          <span>当前精力</span>
+          <select id="energy-level" name="energyLevel">
+            <option value="5">5 · 精力很好</option>
+            <option value="4" selected>4 · 状态不错</option>
+            <option value="3">3 · 一般</option>
+            <option value="2">2 · 有些疲劳</option>
+            <option value="1">1 · 很疲劳</option>
+          </select>
+        </label>
+        <label>
+          <span>答题环境</span>
+          <select id="environment" name="environment">
+            <option value="quiet-independent">安静环境，独立完成</option>
+            <option value="shared-space">共享空间，可能有人经过</option>
+            <option value="other">其他环境</option>
+          </select>
+        </label>
+
+        <fieldset class="commitment-box">
+          <legend>开始前确认</legend>
+          <label class="check-row"><input id="ack-local" type="checkbox" required><span>我知道答案只暂存在这个浏览器，需要最终下载 JSON 才算完成。</span></label>
+          <label class="check-row"><input id="ack-sequence" type="checkbox" required><span>我知道题目依次开放；每题提交后不能修改，第 1–7 题提交后必须休息 30 分钟。</span></label>
+          <label class="check-row"><input id="ack-closed" type="checkbox" required><span>任务 1–6 为闭卷；离开页面和粘贴会被记录并提醒，但不会被自动判定为作弊。</span></label>
+          <label class="check-row"><input id="ack-process" type="checkbox" required><span>我会保留有代表性的失败尝试，并如实说明使用过的帮助或工具。</span></label>
+        </fieldset>
+
+        <button id="start-button" class="primary-button wide" type="submit">开始答题</button>
+        <button id="resume-button" class="secondary-button wide hidden" type="button">恢复浏览器中的草稿</button>
+        <p id="storage-message" class="storage-message" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <div id="workspace" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">∴</span>
+        <div><strong>学习潜力诊断</strong><span id="student-label">学生端</span></div>
+      </div>
+      <div class="topbar-status">
+        <span id="mode-pill" class="mode-pill closed">闭卷任务</span>
+        <span id="save-status" class="save-status" aria-live="polite">已保存</span>
+        <span id="session-clock" class="session-clock">00:00:00</span>
+        <button id="pause-button" class="icon-button" type="button" title="结束本次作答并保留浏览器草稿">暂停本次</button>
+        <button id="fullscreen-button" class="icon-button" type="button" title="进入专注全屏">专注全屏</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" aria-label="任务导航">
+      <div class="progress-panel">
+        <div class="progress-copy"><strong id="progress-count">0 / 8</strong><span>已提交</span></div>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+      </div>
+      <nav id="task-nav" class="task-nav"></nav>
+      <div class="sidebar-actions">
+        <button id="draft-export-button" class="secondary-button" type="button">下载草稿备份</button>
+        <button id="final-open-button" class="primary-button" type="button">最终确认与导出</button>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <div id="monitor-note" class="monitor-note hidden" role="status"></div>
+      <article id="task-container" class="task-container"></article>
+      <div class="task-pagination">
+        <button id="prev-task" class="secondary-button" type="button">上一项</button>
+        <button id="complete-task" class="complete-button" type="button">标记本项完成</button>
+        <button id="next-task" class="primary-button" type="button">下一项</button>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="interruption-dialog" class="dialog-card">
+    <form method="dialog" id="interruption-form">
+      <div class="dialog-icon warning" aria-hidden="true">!</div>
+      <h2>欢迎回来</h2>
+      <p id="interruption-copy">闭卷任务期间页面暂时离开。系统只记录客观事件，请选择最接近的原因。</p>
+      <label><span>原因</span>
+        <select id="interruption-reason" required>
+          <option value="accidental">误触或切换过快</option>
+          <option value="break">短暂休息</option>
+          <option value="technical">网络、系统或设备问题</option>
+          <option value="permitted">使用明确允许的工具</option>
+          <option value="external-material">查看了外部资料</option>
+          <option value="other">其他</option>
+        </select>
+      </label>
+      <label><span>补充说明（选填）</span><textarea id="interruption-note" rows="3" maxlength="500"></textarea></label>
+      <button class="primary-button wide" value="confirm" type="submit">记录并继续</button>
+    </form>
+  </dialog>
+
+  <dialog id="final-dialog" class="dialog-card final-dialog">
+    <form method="dialog" id="final-form">
+      <div class="dialog-icon" aria-hidden="true">✓</div>
+      <h2>最终确认</h2>
+      <p>八题均已依次提交。系统会把答案、附件、任务用时和页面状态日志写入一个本地 JSON 文件，请做最后检查。</p>
+      <div id="final-summary" class="final-summary"></div>
+      <label><span>给评阅者的最后说明（选填）</span><textarea id="final-note" rows="4" maxlength="1200" placeholder="例如：任务3受到设备问题影响；任务5录音另附说明……"></textarea></label>
+      <fieldset class="commitment-box compact">
+        <label class="check-row"><input id="final-review" type="checkbox" required><span>我已经检查答案，并确认八题提交内容会按当前状态导出。</span></label>
+        <label class="check-row"><input id="final-help" type="checkbox" required><span>我已经在答案或工具说明中标出所有外部帮助。</span></label>
+        <label class="check-row"><input id="final-log" type="checkbox" required><span>我知道页面切换日志只提供过程背景，不会自动判定作弊。</span></label>
+      </fieldset>
+      <div class="dialog-actions">
+        <button class="secondary-button" value="cancel" type="button" id="final-cancel">继续检查</button>
+        <button class="primary-button" value="confirm" type="submit">确认完成并下载 JSON</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
